@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ValorAct · Herramienta de Valoración de Actores Sociales</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#f5f7fa;--surf:#ffffff;--surf2:#f8f9fb;--surf3:#eef1f5;
+--border:#d1d5db;--accent:#2563eb;--green:#059669;--orange:#ea580c;
+--yellow:#ca8a04;--purple:#7c3aed;--red:#dc2626;
+--rel1:#16a34a;--rel2:#ca8a04;--rel3:#ea580c;
+--text:#1e293b;--muted:#64748b;
+}
+body{font-family:'IBM Plex Sans','Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--surf2)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+select,input{outline:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.fade{animation:fadeIn .3s ease forwards}
+
+/* ─── HEADER ─────────────────────────────────────────────────── */
+.header{border-bottom:1px solid var(--border);padding:10px 16px;background:var(--surf);display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.05)}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;flex-shrink:0}
+.hdr-title{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+.step-tabs{margin-left:auto;display:flex;gap:3px;flex-wrap:wrap}
+.step-tab{padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;font-family:'IBM Plex Mono',monospace;border:1px solid var(--border);background:var(--surf2);color:var(--muted);transition:all .2s;cursor:pointer}
+.step-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.step-tab.done{background:rgba(5,150,105,.1);border-color:var(--green);color:var(--green)}
+
+/* ─── LAYOUT ─────────────────────────────────────────────────── */
+.main{padding:14px 16px;max-width:1400px;margin:0 auto}
+
+/* ─── CARDS ──────────────────────────────────────────────────── */
+.card{background:var(--surf);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,0.05)}
+.card-header{padding:8px 14px;background:var(--surf2);border-bottom:1px solid var(--border);border-left:3px solid var(--accent);display:flex;align-items:center;gap:8px}
+.card-badge{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--accent);background:rgba(37,99,235,.1);padding:2px 7px;border-radius:4px}
+.card-name{font-weight:600;font-size:13px}
+.sec-title{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.sec-title::before{content:'';width:3px;height:14px;background:var(--accent);border-radius:2px;display:block}
+
+/* ─── COUNT BUTTONS ──────────────────────────────────────────── */
+.count-grid{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px}
+.cnt-btn{width:38px;height:38px;border-radius:7px;border:1px solid var(--border);background:var(--surf2);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center}
+.cnt-btn:hover{border-color:var(--accent);color:var(--accent)}
+.cnt-btn.sel{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 10px rgba(37,99,235,.3)}
+
+/* ─── INPUTS ─────────────────────────────────────────────────── */
+.field-label{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.06em}
+.text-input{width:100%;background:var(--surf2);border:1px solid var(--border);border-radius:7px;padding:7px 11px;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:13px;transition:border-color .2s}
+.text-input:focus{border-color:var(--accent)}
+.text-input.large{font-size:14px;padding:10px 14px}
+.fields-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:14px}
+
+/* ─── BUTTONS ────────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 18px;border-radius:7px;border:none;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.btn-primary{background:var(--accent);color:#fff;box-shadow:0 3px 12px rgba(37,99,235,.25)}
+.btn-primary:hover{background:#1d4ed8;transform:translateY(-1px)}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent)}
+.btn-report{background:linear-gradient(135deg,var(--purple),#6366f1);color:#fff;box-shadow:0 3px 14px rgba(124,58,237,.3)}
+.btn-report:hover{transform:translateY(-1px);box-shadow:0 5px 18px rgba(124,58,237,.4)}
+.btn-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.err{color:var(--orange);font-size:12px;margin-bottom:10px;display:none;background:#fef3c7;padding:8px 12px;border-radius:6px;border:1px solid #fcd34d}
+
+/* ─── REL TABLE ──────────────────────────────────────────────── */
+.rel-table{width:100%;border-collapse:collapse}
+.rel-table th{padding:5px 10px;background:var(--surf2);border-bottom:1px solid var(--border);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.05em;text-align:center}
+.rel-table th.left{text-align:left}
+.rel-table td{padding:4px 10px;border-bottom:1px solid var(--surf3);color:var(--text);font-size:12px}
+.rel-select{width:100%;background:var(--surf3);border:1px solid var(--border);border-radius:5px;padding:4px 8px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;transition:all .2s;appearance:none}
+.rel-select.v1{color:var(--rel1);border-color:rgba(22,163,74,.4);background:rgba(22,163,74,.08)}
+.rel-select.v2{color:var(--rel2);border-color:rgba(202,138,4,.4);background:rgba(202,138,4,.08)}
+.rel-select.v3{color:var(--rel3);border-color:rgba(234,88,12,.4);background:rgba(234,88,12,.08)}
+
+/* ─── LEGEND PILLS ───────────────────────────────────────────── */
+.leg-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.leg-pill{display:flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-family:'IBM Plex Mono',monospace;font-size:10px;border:1px solid var(--border);background:var(--surf2)}
+
+/* ─── HOVER PANEL ────────────────────────────────────────────── */
+.hover-panel{background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:10px;min-height:58px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;transition:all .3s}
+.hover-panel.active{border-color:var(--accent);background:var(--surf)}
+.hover-hint{color:var(--muted);font-size:12px;font-style:italic}
+.hov-name{font-weight:700;color:var(--accent);font-size:14px}
+.hov-cluster{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);border:1px solid var(--border);border-radius:3px;padding:1px 6px;background:var(--surf)}
+.hov-stat{text-align:center}
+.hov-val{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:700;color:var(--accent);line-height:1}
+.hov-lbl{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);text-transform:uppercase;margin-top:2px}
+
+/* ─── TABS ───────────────────────────────────────────────────── */
+.tabs-bar{display:flex;gap:3px;margin-bottom:10px;background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:3px;flex-wrap:wrap}
+.tab-btn{flex:1;min-width:80px;padding:6px 4px;border-radius:6px;border:none;cursor:pointer;font-size:11px;font-weight:600;background:transparent;color:var(--muted);font-family:'IBM Plex Sans',sans-serif;transition:all .2s}
+.tab-btn.active{background:var(--accent);color:#fff}
+
+/* ─── GRAPH ──────────────────────────────────────────────────── */
+#graph-wrap{background:var(--surf);border:1px solid var(--border);border-radius:8px;overflow:hidden}
+#graph-svg{width:100%;display:block}
+.graph-legend{display:flex;gap:16px;padding:8px 12px;border-top:1px solid var(--border);background:var(--surf2);flex-wrap:wrap}
+.g-leg-group{}
+.g-leg-title{font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.g-leg-items{display:flex;gap:10px;flex-wrap:wrap}
+.g-leg-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.g-leg-line{height:2px;width:18px;border-radius:2px}
+.g-leg-dot{width:9px;height:9px;border-radius:50%}
+
+/* ─── TABLES ─────────────────────────────────────────────────── */
+.tbl-wrap{overflow-x:auto}
+.data-table{width:100%;border-collapse:collapse;font-size:11px}
+.data-table th{padding:6px 8px;background:var(--surf2);border-bottom:1px solid var(--border);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:.05em;text-align:center;white-space:nowrap}
+.data-table th.left{text-align:left}
+.data-table td{padding:5px 8px;border-bottom:1px solid var(--surf3);text-align:center;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.data-table td.left{text-align:left}
+.bar-wrap{display:flex;align-items:center;gap:5px}
+.bar-bg{flex:1;height:4px;background:var(--surf3);border-radius:2px;overflow:hidden}
+.bar-fill{height:100%;border-radius:2px}
+.tbl-note{padding:8px 10px;background:var(--surf2);border-top:1px solid var(--border);font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);line-height:1.7}
+.lider-badge{font-size:9px;border-radius:3px;padding:1px 5px;font-family:'IBM Plex Mono',monospace;margin-right:4px}
+
+/* ─── RECS ───────────────────────────────────────────────────── */
+.rec-note{background:rgba(37,99,235,.06);border:1px solid rgba(37,99,235,.18);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:10px}
+.rec-card{background:var(--surf);border-radius:8px;overflow:hidden;margin-bottom:8px;border:1px solid var(--border)}
+.rec-header{padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rec-icon{font-size:16px}
+.rec-name{font-weight:700;font-size:13px}
+.rec-meta{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted)}
+.rec-badge{padding:3px 8px;border-radius:20px;font-family:'IBM Plex Mono',monospace;font-size:10px;white-space:nowrap;margin-left:auto}
+.rec-body{padding:8px 12px;font-size:12px;line-height:1.65;border-top:1px solid var(--border)}
+
+/* ─── CHARACTERIZATION ───────────────────────────────────────── */
+.char-card{background:var(--surf);border-radius:8px;overflow:hidden;margin-bottom:10px;border:1px solid var(--border)}
+.char-header{padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.char-body{padding:8px 12px;border-top:1px solid var(--border)}
+.attr-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.attr-badge{padding:2px 8px;border-radius:20px;font-family:'IBM Plex Mono',monospace;font-size:10px;border:1px solid var(--border)}
+
+/* ─── REPORT MODAL ───────────────────────────────────────────── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surf);border:1px solid var(--border);border-radius:12px;padding:24px;max-width:480px;width:90%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,0.15)}
+.modal h3{font-size:1.1rem;margin-bottom:8px;color:var(--text)}
+.modal p{color:var(--muted);font-size:13px;margin-bottom:20px;line-height:1.6}
+.modal-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+/* ─── REPORT PRINT STYLES ────────────────────────────────────── */
+#reportArea{display:none}
+@media print{
+body>*:not(#reportArea){display:none!important}
+#reportArea{display:block!important;background:#fff;color:#1a1a2e;font-family:'IBM Plex Sans',Georgia,serif;padding:0;margin:0}
+.rpt-page{page-break-after:always;padding:28mm 22mm;min-height:100vh}
+.rpt-page:last-child{page-break-after:auto}
+.rpt-cover{text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);color:#fff}
+.rpt-cover h1{font-size:2rem;margin-bottom:12px;color:#fff}
+.rpt-cover .rpt-sub{font-size:1rem;color:rgba(255,255,255,.9);max-width:500px;margin:0 auto 20px}
+.rpt-cover .rpt-meta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:rgba(255,255,255,.7);margin-top:40px}
+.rpt-section{margin-bottom:32px}
+.rpt-h1{font-size:1.5rem;color:#1e293b;border-bottom:3px solid var(--accent);padding-bottom:6px;margin-bottom:16px}
+.rpt-h2{font-size:1.1rem;color:#1e293b;margin-bottom:10px;margin-top:20px;border-left:4px solid var(--accent);padding-left:8px}
+.rpt-p{font-size:12px;line-height:1.75;color:#2d3748;margin-bottom:10px;text-align:justify}
+.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px}
+.rpt-table th{background:#1e293b;color:#fff;padding:6px 8px;text-align:center;font-size:10px;font-family:'IBM Plex Mono',monospace}
+.rpt-table th.left{text-align:left}
+.rpt-table td{padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:11px}
+.rpt-table td.left{text-align:left}
+.rpt-table tr:nth-child(even){background:#f7fafc}
+.rpt-cite{font-size:10px;color:#64748b;font-style:italic;margin-top:6px;border-left:2px solid #cbd5e0;padding-left:8px}
+.rpt-badge{display:inline-block;padding:2px 8px;border-radius:12px;font-size:10px;font-family:'IBM Plex Mono',monospace;margin:2px}
+.rpt-ref{font-size:10px;color:#2d3748;line-height:1.6;margin-bottom:6px;padding-left:20px;text-indent:-20px}
+.rpt-graph-placeholder{border:2px dashed #cbd5e0;border-radius:8px;padding:20px;text-align:center;color:#64748b;font-size:11px;background:#f7fafc}
+.rpt-graph-img{max-width:100%;height:auto;border:1px solid #e2e8f0;border-radius:8px;margin:14px 0}
+}
+
+/* ─── STEPS VISIBILITY ───────────────────────────────────────── */
+#step0,#step1,#step2,#step3{display:none}
+
+/* ─── STEP 0 STYLES ──────────────────────────────────────────── */
+.step0-hero{background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);border-radius:12px;padding:32px 24px;margin-bottom:16px;color:#fff;text-align:center}
+.step0-title{font-size:28px;font-weight:700;margin-bottom:8px;letter-spacing:-0.02em}
+.step0-subtitle{font-family:'IBM Plex Mono',monospace;font-size:12px;color:rgba(255,255,255,.85);margin-bottom:24px;letter-spacing:.05em}
+.step0-card{background:var(--surf);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:12px;box-shadow:0 2px 4px rgba(0,0,0,0.05)}
+.scope-options{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.scope-option{flex:1;min-width:140px;padding:14px 18px;border:2px solid var(--border);border-radius:8px;background:var(--surf2);cursor:pointer;transition:all .2s;text-align:center}
+.scope-option:hover{border-color:var(--accent);background:rgba(37,99,235,.05)}
+.scope-option.selected{border-color:var(--accent);background:rgba(37,99,235,.08);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.scope-icon{font-size:24px;margin-bottom:6px;display:block}
+.scope-label{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text)}
+.scope-input-wrap{margin-top:16px}
+.scope-input-wrap .field-label{margin-bottom:8px}
+
+/* ─── NAVIGATION INFO ────────────────────────────────────────── */
+.nav-info{background:var(--surf2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nav-info-badge{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:2px 8px;border-radius:4px;background:var(--accent);color:#fff}
+</style>
+</head>
+<body>
+<!-- HEADER -->
+<div class="header">
+<div class="pulse-dot"></div>
+<span class="hdr-title">ValorAct · Teoría de Grafos</span>
+<div class="step-tabs">
+<div class="step-tab active" id="tab0" onclick="goToStep(0)">0.Inicio</div>
+<div class="step-tab" id="tab1" onclick="goToStep(1)">1.Actores</div>
+<div class="step-tab" id="tab2" onclick="goToStep(2)">2.Relaciones</div>
+<div class="step-tab" id="tab3" onclick="goToStep(3)">3.Análisis</div>
+</div>
+</div>
+<div class="main">
+<!-- ─── STEP 0 ─── -->
+<div id="step0">
+<div class="step0-hero">
+<div class="step0-title">ValorAct - Herramienta de valoración de actores sociales</div>
+<div class="step0-subtitle">Grupo de Investigación Sociedad y Economía - GRISE - UNPRG</div>
+</div>
+<div class="step0-card">
+<div class="sec-title">Seleccione el alcance del análisis</div>
+<div class="scope-options">
+<div class="scope-option" id="scopeProyecto" onclick="selectScope('proyecto')">
+<span class="scope-icon">📋</span>
+<span class="scope-label">Proyecto</span>
+</div>
+<div class="scope-option" id="scopeInstitucion" onclick="selectScope('institucion')">
+<span class="scope-icon">🏢</span>
+<span class="scope-label">Institución</span>
+</div>
+<div class="scope-option" id="scopeTerritorio" onclick="selectScope('territorio')">
+<span class="scope-icon">🗺</span>
+<span class="scope-label">Espacio Territorial</span>
+</div>
+</div>
+<div class="scope-input-wrap">
+<div class="field-label" id="scopeLabel">Nombre del Proyecto / Institución / Espacio Territorial</div>
+<input class="text-input large" id="scopeName" placeholder="Ingrese el nombre completo..." oninput="updateNavInfo()">
+</div>
+<div class="err" id="errStep0">⚠ Seleccione un alcance y complete el nombre antes de continuar.</div>
+<div class="btn-row">
+<button class="btn btn-primary" onclick="goStep1()">Continuar → Actores</button>
+</div>
+</div>
+</div>
+
+<!-- ─── STEP 1 ─── -->
+<div id="step1">
+<div class="nav-info">
+<span class="nav-info-badge" id="navScopeBadge">Proyecto</span>
+<span id="navScopeName">Sin nombre definido</span>
+</div>
+<div class="sec-title">¿Cuántos actores sociales participan?</div>
+<div class="count-grid" id="countGrid"></div>
+<div class="fields-grid" id="nameFields"></div>
+<div class="err" id="errMsg">⚠ Completa todos los campos antes de continuar.</div>
+<div class="btn-row">
+<button class="btn btn-ghost" onclick="goToStep(0)">← Volver al Inicio</button>
+<button class="btn btn-primary" onclick="goStep2()">Continuar → Relaciones</button>
+</div>
+</div>
+
+<!-- ─── STEP 2 ─── -->
+<div id="step2">
+<div class="nav-info">
+<span class="nav-info-badge" id="navScopeBadge2">Proyecto</span>
+<span id="navScopeName2">Sin nombre definido</span>
+</div>
+<div class="sec-title">Definir relaciones entre actores</div>
+<div class="leg-pills">
+<div class="leg-pill" style="border-color:rgba(22,163,74,.3);background:rgba(22,163,74,.08);color:#16a34a"><div style="width:6px;height:6px;border-radius:50%;background:#16a34a"></div>1 · Básica</div>
+<div class="leg-pill" style="border-color:rgba(202,138,4,.3);background:rgba(202,138,4,.08);color:#ca8a04"><div style="width:6px;height:6px;border-radius:50%;background:#ca8a04"></div>2 · Sustancial</div>
+<div class="leg-pill" style="border-color:rgba(234,88,12,.3);background:rgba(234,88,12,.08);color:#ea580c"><div style="width:6px;height:6px;border-radius:50%;background:#ea580c"></div>3 · Relevante / Proyectos comunes</div>
+</div>
+<div id="relCards"></div>
+<div class="btn-row">
+<button class="btn btn-ghost" onclick="goToStep(1)">← Volver a Actores</button>
+<button class="btn btn-primary" onclick="goStep3()">Generar Mapa →</button>
+</div>
+</div>
+
+<!-- ─── STEP 3 ─── -->
+<div id="step3">
+<div class="nav-info">
+<span class="nav-info-badge" id="navScopeBadge3">Proyecto</span>
+<span id="navScopeName3">Sin nombre definido</span>
+</div>
+<div class="hover-panel" id="hoverPanel">
+<span class="hover-hint">🖱 Pasa el cursor sobre un actor para ver sus indicadores en tiempo real</span>
+</div>
+<div class="tabs-bar">
+<button class="tab-btn active" id="tGraph" onclick="switchTab('graph')">🗺 Mapa</button>
+<button class="tab-btn" id="tMetrics" onclick="switchTab('metrics')">📊 Indicadores</button>
+<button class="tab-btn" id="tClusters" onclick="switchTab('clusters')">🔵 Clústeres</button>
+<button class="tab-btn" id="tChar" onclick="switchTab('char')">👤 Caracterización</button>
+<button class="tab-btn" id="tRecs" onclick="switchTab('recs')">💼 Recomendaciones</button>
+</div>
+<div id="tabGraph"></div>
+<div id="tabMetrics" style="display:none"></div>
+<div id="tabClusters" style="display:none"></div>
+<div id="tabChar" style="display:none"></div>
+<div id="tabRecs" style="display:none"></div>
+<div class="btn-row" style="margin-top:14px">
+<button class="btn btn-ghost" onclick="goToStep(2)">← Volver a Relaciones</button>
+<button class="btn btn-primary" onclick="resetAll()">Nuevo Mapa</button>
+<button class="btn btn-report" onclick="openReportModal()">📄 Generar Informe Completo</button>
+</div>
+</div>
+</div>
+
+<!-- ─── REPORT MODAL ─── -->
+<div class="modal-overlay" id="reportModal">
+<div class="modal">
+<h3>📄 Generar Informe Completo</h3>
+<p>Se generará un informe técnico completo del análisis de actores sociales con marco teórico, indicadores, clústeres, caracterización individual y recomendaciones estratégicas.<br><br>
+<strong>Instrucción:</strong> Cuando aparezca la ventana de impresión, selecciona <em>"Guardar como PDF"</em> como destino.</p>
+<div class="modal-btns">
+<button class="btn btn-ghost" onclick="closeReportModal()">Cancelar</button>
+<button class="btn btn-report" onclick="doReport()">🖨 Generar e Imprimir PDF</button>
+</div>
+</div>
+</div>
+
+<!-- ─── REPORT PRINT AREA ─── -->
+<div id="reportArea"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+let actorCount=0, actors=[], relMatrix={}, hoveredActor=null, currentTab='graph';
+let metricsData=[], clustersData=[], linksData=[], clusterOf={};
+let analysisScope='proyecto', analysisName='';
+const CC=['#2563eb','#ea580c','#059669','#7c3aed','#ca8a04','#db2777','#0891b2','#65a30d','#e11d48','#8b5cf6'];
+const CN=['Azul','Naranja','Verde','Violeta','Amarillo','Rosa','Cian','Lima','Carmesí','Índigo'];
+const scopeLabels={proyecto:'Proyecto',institucion:'Institución',territorio:'Espacio Territorial'};
+
+// ═══════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════
+(function(){
+const g=document.getElementById('countGrid');
+for(let i=1;i<=50;i++){
+const b=document.createElement('button');
+b.className='cnt-btn';b.textContent=i;
+b.onclick=()=>selectCount(i);
+g.appendChild(b);
+}
+setStep(0);
+})();
+
+function setStep(n){
+['step0','step1','step2','step3'].forEach((id,i)=>document.getElementById(id).style.display=i===n?'block':'none');
+['tab0','tab1','tab2','tab3'].forEach((id,i)=>{
+const t=document.getElementById(id);
+t.className='step-tab'+(i===n?' active':i<n?' done':'');
+});
+updateNavInfo();
+}
+
+function goToStep(n){
+if(n===3 && actors.length===0){
+alert('Primero debe completar el registro de actores y relaciones.');
+return;
+}
+if(n===3 && currentTab!=='graph'){
+buildAllTabs();
+switchTab('graph');
+}
+setStep(n);
+}
+
+function updateNavInfo(){
+const scopeText=scopeLabels[analysisScope]||'Proyecto';
+const nameText=analysisName||'Sin nombre definido';
+const badges=[['navScopeBadge','navScopeName'],['navScopeBadge2','navScopeName2'],['navScopeBadge3','navScopeName3']];
+badges.forEach(([bid,nid])=>{
+const b=document.getElementById(bid),n=document.getElementById(nid);
+if(b)b.textContent=scopeText;
+if(n)n.textContent=nameText;
+});
+}
+
+/* ─── STEP 0 FUNCTIONS ─────────────────────────────────────────── */
+function selectScope(scope){
+analysisScope=scope;
+document.querySelectorAll('.scope-option').forEach(opt=>opt.classList.remove('selected'));
+document.getElementById('scope'+scope.charAt(0).toUpperCase()+scope.slice(1)).classList.add('selected');
+const labels={proyecto:'Nombre del Proyecto',institucion:'Nombre de la Institución',territorio:'Nombre del Espacio Territorial'};
+document.getElementById('scopeLabel').textContent=labels[scope];
+document.getElementById('scopeName').placeholder=scope==='proyecto'?'Ingrese el nombre completo del proyecto...':scope==='institucion'?'Ingrese el nombre completo de la institución...':'Ingrese el nombre del espacio territorial...';
+updateNavInfo();
+}
+
+function goStep1(){
+const scope=document.querySelector('.scope-option.selected');
+const name=document.getElementById('scopeName').value.trim();
+if(!scope){showErrStep0('Seleccione un alcance para el análisis.');return;}
+if(!name){showErrStep0('Complete el nombre antes de continuar.');return;}
+analysisName=name;
+hideErrStep0();
+updateNavInfo();
+setStep(1);
+}
+
+function showErrStep0(m){const e=document.getElementById('errStep0');e.textContent='⚠ '+m;e.style.display='block';}
+function hideErrStep0(){document.getElementById('errStep0').style.display='none';}
+
+function selectCount(n){
+actorCount=n;
+document.querySelectorAll('.cnt-btn').forEach((b,i)=>b.classList.toggle('sel',i+1===n));
+buildNameFields(n);
+}
+
+function buildNameFields(n){
+const c=document.getElementById('nameFields');c.innerHTML='';
+for(let i=0;i<n;i++){
+const prev=actors[i]||'';
+c.innerHTML+=`<div>
+<div class="field-label">Actor ${i+1}</div>
+<input class="text-input" id="aname_${i}" placeholder="Nombre del actor ${i+1}" value="${esc(prev)}">
+</div>`;
+}
+}
+
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+function goStep2(){
+if(!actorCount){showErr('Selecciona cuántos actores participan.');return;}
+const names=[];
+for(let i=0;i<actorCount;i++){
+const v=(document.getElementById(`aname_${i}`)?.value||'').trim();
+if(!v){showErr(`Completa el nombre del Actor ${i+1}.`);return;}
+names.push(v);
+}
+actors=names; hideErr();
+for(let i=0;i<actorCount;i++) for(let j=0;j<actorCount;j++) if(relMatrix[`${i}_${j}`]===undefined) relMatrix[`${i}_${j}`]=0;
+buildRelCards(); setStep(2);
+}
+
+function showErr(m){const e=document.getElementById('errMsg');e.textContent='⚠ '+m;e.style.display='block';}
+function hideErr(){document.getElementById('errMsg').style.display='none';}
+function goStep3(){setStep(3);buildAllTabs();switchTab('graph');}
+
+function resetAll(){
+actorCount=0;actors=[];relMatrix={};hoveredActor=null;
+analysisScope='proyecto';analysisName='';
+document.querySelectorAll('.cnt-btn').forEach(b=>b.classList.remove('sel'));
+document.querySelectorAll('.scope-option').forEach(b=>b.classList.remove('selected'));
+document.getElementById('nameFields').innerHTML='';
+document.getElementById('scopeName').value='';
+if(simulation)simulation.stop();
+setStep(0);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REL MATRIX UI
+// ═══════════════════════════════════════════════════════════════════
+function buildRelCards(){
+const c=document.getElementById('relCards');c.innerHTML='';
+actors.forEach((name,i)=>{
+let rows='';
+actors.forEach((other,j)=>{
+if(i===j)return;
+const val=relMatrix[`${i}_${j}`]||0, vc=val>0?` v${val}`:'';
+rows+=`<tr>
+<td class="left" style="color:var(--muted);padding:4px 10px"><span style="color:var(--accent);font-family:monospace;margin-right:4px">${j+1}</span>${esc(other)}</td>
+<td style="width:150px;padding:3px 8px">
+<select class="rel-select${vc}" id="rel_${i}_${j}" onchange="updateRel(this,${i},${j})">
+<option value="0" ${val===0?'selected':''}>— Sin relación</option>
+<option value="1" ${val===1?'selected':''}>1 · Básica</option>
+<option value="2" ${val===2?'selected':''}>2 · Sustancial</option>
+<option value="3" ${val===3?'selected':''}>3 · Relevante</option>
+</select>
+</td>
+</tr>`;
+});
+c.innerHTML+=`<div class="card" style="margin-bottom:10px">
+<div class="card-header"><span class="card-badge">A${i+1}</span><span class="card-name">${esc(name)}</span></div>
+<table class="rel-table">
+<thead><tr><th class="left">Actor relacionado</th><th>Tipo de relación</th></tr></thead>
+<tbody>${rows}</tbody>
+</table>
+</div>`;
+});
+}
+
+function updateRel(sel,i,j){
+const v=parseInt(sel.value);
+relMatrix[`${i}_${j}`]=v;relMatrix[`${j}_${i}`]=v;
+sel.className='rel-select'+(v>0?` v${v}`:'');
+const m=document.getElementById(`rel_${j}_${i}`);
+if(m){m.value=v;m.className='rel-select'+(v>0?` v${v}`:'');}
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ANALYTICS
+// ═══════════════════════════════════════════════════════════════════
+function computeMetrics(){
+const n=actors.length;
+const m=actors.map((name,i)=>{
+let dIn=0,dOut=0,wIn=0,wOut=0;
+for(let j=0;j<n;j++){
+if(i===j)continue;
+const out=relMatrix[`${i}_${j}`]||0,inc=relMatrix[`${j}_${i}`]||0;
+if(out>0){dOut++;wOut+=out;} if(inc>0){dIn++;wIn+=inc;}
+}
+return{id:i,name,dIn,dOut,deg:dIn+dOut,wIn,wOut,str:wIn+wOut,bet:0,clo:0,eigen:0};
+});
+const INF=1e9;
+const dist=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>i===j?0:((relMatrix[`${i}_${j}`]||0)>0||(relMatrix[`${j}_${i}`]||0)>0?1:INF)));
+const nxt=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>j));
+for(let k=0;k<n;k++) for(let i=0;i<n;i++) for(let j=0;j<n;j++)
+if(dist[i][k]+dist[k][j]<dist[i][j]){dist[i][j]=dist[i][k]+dist[k][j];nxt[i][j]=nxt[i][k];}
+const bet=new Array(n).fill(0);
+for(let s=0;s<n;s++) for(let t=0;t<n;t++){
+if(s===t||dist[s][t]===INF)continue;
+let cur=s,st=0;
+while(cur!==t&&st++<n){const nx=nxt[cur][t];if(nx!==t&&nx!==s)bet[nx]++;cur=nx;}
+}
+const maxBet=Math.max(...bet,1);
+let ev=new Array(n).fill(1);
+for(let iter=0;iter<20;iter++){
+const ne=new Array(n).fill(0);
+for(let i=0;i<n;i++) for(let j=0;j<n;j++) if(i!==j){const w=Math.max(relMatrix[`${i}_${j}`]||0,relMatrix[`${j}_${i}`]||0);ne[i]+=w*ev[j];}
+const maxE=Math.max(...ne,1e-9); ev=ne.map(v=>v/maxE);
+}
+m.forEach((x,i)=>{
+const sumD=dist[i].reduce((a,d)=>a+(d<INF?d:0),0);
+const reach=dist[i].filter(d=>d<INF&&d>0).length;
+x.clo=reach>0?reach/sumD:0; x.bet=bet[i]/maxBet; x.eigen=ev[i];
+});
+return m;
+}
+
+function detectClusters(){
+const n=actors.length;
+if(!n)return[];
+const W=Array.from({length:n},(_,i)=>Array.from({length:n},(_,j)=>{
+if(i===j)return 0;
+return Math.max(relMatrix[`${i}_${j}`]||0,relMatrix[`${j}_${i}`]||0);
+}));
+const m2=W.reduce((s,row)=>s+row.reduce((a,v)=>a+v,0),0);
+if(!m2)return actors.map((_,i)=>[i]);
+const deg=Array.from({length:n},(_,i)=>W[i].reduce((a,v)=>a+v,0));
+let comm=Array.from({length:n},(_,i)=>i);
+let improved=true,passes=0;
+while(improved&&passes++<30){
+improved=false;
+for(let i=0;i<n;i++){
+const ci=comm[i];
+const kIn={},sumTot={};
+for(let j=0;j<n;j++){
+if(i===j)continue;
+const cj=comm[j];
+if(W[i][j]>0)kIn[cj]=(kIn[cj]||0)+W[i][j];
+sumTot[cj]=(sumTot[cj]||0)+deg[j];
+}
+const ki=deg[i];let bestD=0,bestC=ci;
+const cands=new Set(Object.keys(kIn).map(Number));cands.add(ci);
+for(const c of cands){
+if(c===ci)continue;
+const delta=((kIn[c]||0)-(kIn[ci]||0))-(ki*((sumTot[c]||0)-(sumTot[ci]||0)))/m2;
+if(delta>bestD){bestD=delta;bestC=c;}
+}
+if(bestC!==ci){comm[i]=bestC;improved=true;}
+}
+}
+const idMap={},result=[];
+for(let i=0;i<n;i++){const c=comm[i];if(idMap[c]===undefined){idMap[c]=result.length;result.push([]);}result[idMap[c]].push(i);}
+if(result.length>=3){
+const fc=[...comm];
+for(let i=0;i<n;i++){
+const myC=fc[i],mySize=result.find(cl=>cl.includes(i))?.length||1;
+if(mySize===1){let bn=-1,bw=0;for(let j=0;j<n;j++){if(fc[j]!==myC&&W[i][j]>bw){bw=W[i][j];bn=j;}}if(bn>=0&&bw>0)fc[i]=fc[bn];}
+}
+const im2={},r2=[];
+for(let i=0;i<n;i++){const c=fc[i];if(im2[c]===undefined){im2[c]=r2.length;r2.push([]);}r2[im2[c]].push(i);}
+return r2;
+}
+return result;
+}
+
+function buildLinks(){
+const links=[],n=actors.length;
+for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+const w=Math.max(relMatrix[`${i}_${j}`]||0,relMatrix[`${j}_${i}`]||0);
+if(w>0)links.push({source:i,target:j,weight:w});
+}
+return links;
+}
+
+function roleOf(m,maxStr){
+if(m.str/maxStr>0.7)return{r:'Hub Central',e:'🔴'};
+if(m.bet>0.5)return{r:'Broker / Puente',e:'🟡'};
+if(m.clo>0.5)return{r:'Conector',e:'🟢'};
+if(m.deg===0)return{r:'Aislado',e:'⚫'};
+if(m.deg<=1)return{r:'Periférico',e:'⚪'};
+return{r:'Participante',e:'🔵'};
+}
+
+function typologyOf(m){
+const pow=m.str>0?'Alto':'Bajo';
+const leg=m.deg>1?'Alta':'Baja';
+const urg=m.bet>0.3?'Alta':'Media';
+if(pow==='Alto'&&leg==='Alta')return{tipo:'Definitivo',desc:'Máxima prioridad de gestión'};
+if(pow==='Alto'&&urg==='Alta')return{tipo:'Peligroso',desc:'Requiere atención urgente'};
+if(leg==='Alta'&&urg==='Alta')return{tipo:'Dependiente',desc:'Necesita apoyo institucional'};
+if(pow==='Alto')return{tipo:'Dominante',desc:'Poder sin urgencia'};
+if(leg==='Alta')return{tipo:'Discrecional',desc:'Legitimidad sin poder'};
+if(urg==='Alta')return{tipo:'Reclamante',desc:'Urgencia sin poder'};
+return{tipo:'Latente',desc:'Bajo perfil actual'};
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// BUILD TABS
+// ═══════════════════════════════════════════════════════════════════
+function buildAllTabs(){
+metricsData=computeMetrics();
+clustersData=detectClusters();
+linksData=buildLinks();
+clusterOf={};
+clustersData.forEach((cl,ci)=>cl.forEach(id=>{clusterOf[id]=ci;}));
+buildGraphTab();buildMetricsTab();buildClustersTab();buildCharTab();buildRecsTab();
+}
+
+function switchTab(tab){
+currentTab=tab;
+['graph','metrics','clusters','char','recs'].forEach(t=>{
+document.getElementById(`tab${cap(t)}`).style.display=t===tab?'block':'none';
+const b=document.getElementById(`t${cap(t)}`);if(b)b.classList.toggle('active',t===tab);
+});
+}
+
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+
+// ─── GRAPH TAB ────────────────────────────────────────────────────
+let simulation, svgSel, gMain, zoomB;
+function buildGraphTab(){
+const wrap=document.getElementById('tabGraph');
+const W=700,H=420;
+wrap.innerHTML=`<div id="graph-wrap">
+<svg id="graph-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px;display:block;background:radial-gradient(ellipse at 50% 50%,#f8f9fb 60%,#f5f7fa 100%)"></svg>
+<div class="graph-legend">
+<div class="g-leg-group">
+<div class="g-leg-title">Tipo de Relación</div>
+<div class="g-leg-items">
+<div class="g-leg-item"><div class="g-leg-line" style="background:#16a34a"></div>Básica (1)</div>
+<div class="g-leg-item"><div class="g-leg-line" style="background:#ca8a04;height:3px"></div>Sustancial (2)</div>
+<div class="g-leg-item"><div class="g-leg-line" style="background:#ea580c;height:4px"></div>Relevante (3)</div>
+</div>
+</div>
+<div class="g-leg-group">
+<div class="g-leg-title">Clústeres detectados</div>
+<div class="g-leg-items">${clustersData.map((_,i)=>`<div class="g-leg-item"><div class="g-leg-dot" style="background:${CC[i%10]}"></div>Clúster ${i+1}: ${CN[i%10]}</div>`).join('')}</div>
+</div>
+</div>
+</div>`;
+initD3(W,H);
+}
+
+function initD3(W,H){
+const n=actors.length;
+const nodes=actors.map((name,i)=>({id:i,name}));
+const links=linksData.map(l=>({...l}));
+const maxStr=Math.max(...metricsData.map(m=>m.str),1);
+const nodeR=d=>13+(metricsData[d.id]?.str||0)/maxStr*20;
+svgSel=d3.select('#graph-svg');svgSel.selectAll('*').remove();
+const defs=svgSel.append('defs');
+const fl=defs.append('filter').attr('id','gl4');
+fl.append('feGaussianBlur').attr('stdDeviation','3').attr('result','b');
+const fm=fl.append('feMerge');fm.append('feMergeNode').attr('in','b');fm.append('feMergeNode').attr('in','SourceGraphic');
+for(let i=0;i<11;i++)svgSel.append('line').attr('x1',0).attr('y1',i*42).attr('x2',W).attr('y2',i*42).attr('stroke','rgba(0,0,0,0.03)').attr('stroke-width',1);
+for(let i=0;i<18;i++)svgSel.append('line').attr('x1',i*42).attr('y1',0).attr('x2',i*42).attr('y2',H).attr('stroke','rgba(0,0,0,0.03)').attr('stroke-width',1);
+zoomB=d3.zoom().scaleExtent([0.2,5]).on('zoom',e=>gMain.attr('transform',e.transform));
+svgSel.call(zoomB);
+gMain=svgSel.append('g');
+simulation=d3.forceSimulation(nodes)
+.force('link',d3.forceLink(links).id(d=>d.id).distance(d=>110-d.weight*12).strength(0.55))
+.force('charge',d3.forceManyBody().strength(-280))
+.force('center',d3.forceCenter(W/2,H/2))
+.force('collision',d3.forceCollide().radius(d=>nodeR(d)+10));
+const link=gMain.append('g').selectAll('line').data(links).join('line')
+.attr('stroke',d=>d.weight===1?'#16a34a':d.weight===2?'#ca8a04':'#ea580c')
+.attr('stroke-width',d=>d.weight+0.5).attr('stroke-opacity',0.72)
+.attr('stroke-dasharray',d=>d.weight===1?'5,4':'none');
+const eLbl=gMain.append('g').selectAll('text').data(links).join('text')
+.attr('font-family','monospace').attr('font-size',8)
+.attr('fill',d=>d.weight===1?'#16a34a':d.weight===2?'#ca8a04':'#ea580c')
+.attr('text-anchor','middle').attr('opacity',0.8).text(d=>d.weight);
+const node=gMain.append('g').selectAll('g').data(nodes).join('g').attr('cursor','grab')
+.call(d3.drag()
+.on('start',(e,d)=>{if(!e.active)simulation.alphaTarget(0.3).restart();d.fx=d.x;d.fy=d.y;})
+.on('drag',(e,d)=>{d.fx=e.x;d.fy=e.y;})
+.on('end',(e,d)=>{if(!e.active)simulation.alphaTarget(0);d.fx=null;d.fy=null;})
+)
+.on('mouseenter',(e,d)=>{hoveredActor=d.id;updateHoverPanel();updateOpacity(link,node,eLbl);})
+.on('mouseleave',()=>{hoveredActor=null;updateHoverPanel();updateOpacity(link,node,eLbl);});
+node.append('circle').attr('r',d=>nodeR(d)).attr('fill',d=>`${CC[clusterOf[d.id]%10]}22`)
+.attr('stroke',d=>CC[clusterOf[d.id]%10]).attr('stroke-width',1.5).attr('filter','url(#gl4)');
+node.append('circle').attr('r',d=>nodeR(d)*0.52).attr('fill',d=>CC[clusterOf[d.id]%10]).attr('opacity',0.82);
+node.append('text').attr('text-anchor','middle').attr('dominant-baseline','middle')
+.attr('fill','#1e293b').attr('font-size',d=>Math.min(10,nodeR(d)*0.52)).attr('font-weight',600)
+.attr('font-family','sans-serif').attr('pointer-events','none').text(d=>trunc(d.name,9));
+node.append('text').attr('text-anchor','middle').attr('fill','#64748b')
+.attr('font-size',8).attr('font-family','monospace').attr('pointer-events','none').text(d=>`A${d.id+1}`);
+simulation.on('tick',()=>{
+link.attr('x1',d=>d.source.x).attr('y1',d=>d.source.y).attr('x2',d=>d.target.x).attr('y2',d=>d.target.y);
+eLbl.attr('x',d=>(d.source.x+d.target.x)/2).attr('y',d=>(d.source.y+d.target.y)/2-5);
+node.attr('transform',d=>`translate(${d.x},${d.y})`);
+node.select('text:last-of-type').attr('y',d=>nodeR(d)+12);
+});
+}
+
+function trunc(s,n){return s.length>n?s.slice(0,n-1)+'…':s;}
+
+function updateOpacity(link,node,eLbl){
+if(hoveredActor===null){link.attr('stroke-opacity',0.72);eLbl.attr('opacity',0.8);node.attr('opacity',1);return;}
+const as=new Set([hoveredActor]);
+linksData.forEach(l=>{if(l.source===hoveredActor||l.target===hoveredActor){as.add(l.source);as.add(l.target);}});
+link.attr('stroke-opacity',d=>(as.has(d.source.id??d.source)&&as.has(d.target.id??d.target))?0.8:0.05);
+eLbl.attr('opacity',d=>(as.has(d.source.id??d.source)&&as.has(d.target.id??d.target))?0.9:0.03);
+node.attr('opacity',d=>as.has(d.id)?1:0.12);
+}
+
+function updateHoverPanel(){
+const p=document.getElementById('hoverPanel');
+if(hoveredActor===null){p.className='hover-panel';p.innerHTML='<span class="hover-hint">🖱 Pasa el cursor sobre un actor para ver sus indicadores en tiempo real</span>';return;}
+const m=metricsData[hoveredActor],ci=clusterOf[m.id]||0,col=CC[ci%10];
+const maxStr=Math.max(...metricsData.map(x=>x.str),1);
+const rol=roleOf(m,maxStr);
+p.className='hover-panel active';
+p.innerHTML=`
+<div style="display:flex;align-items:center;gap:7px">
+<div style="width:9px;height:9px;border-radius:50%;background:${col};box-shadow:0 0 6px ${col}"></div>
+<span class="hov-name">${esc(m.name)}</span>
+<span class="hov-cluster">Clúster ${ci+1} · ${CN[ci%10]}</span>
+<span style="font-family:monospace;font-size:10px;color:var(--muted)">${rol.e} ${rol.r}</span>
+</div>
+${[['G.Entrada',m.dIn],['G.Salida',m.dOut],['Grado',m.deg],['Fuerza',m.str],['Intermed.',m.bet.toFixed(2)],['Cercanía',m.clo.toFixed(2)],['Eigenvector',m.eigen.toFixed(2)]].map(([l,v])=>`<div class="hov-stat"><div class="hov-val">${v}</div><div class="hov-lbl">${l}</div></div>`).join('')}
+`;
+}
+
+// ─── METRICS TAB ─────────────────────────────────────────────────
+function buildMetricsTab(){
+const sorted=[...metricsData].sort((a,b)=>b.str-a.str);
+const maxStr=Math.max(...metricsData.map(m=>m.str),1);
+let rows=sorted.map((m,idx)=>{
+const col=CC[clusterOf[m.id]%10];
+const rol=roleOf(m,maxStr);
+return `<tr style="background:${idx%2===0?'transparent':'rgba(241,245,249,.5)'}">
+<td class="left" style="padding:5px 8px;display:flex;align-items:center;gap:5px"><div style="width:7px;height:7px;border-radius:50%;background:${col};flex-shrink:0"></div>${esc(m.name)}</td>
+<td style="color:${col}">${clusterOf[m.id]+1}</td>
+<td>${m.dIn}</td><td>${m.dOut}</td>
+<td style="color:var(--accent);font-weight:700">${m.deg}</td>
+<td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${(m.str/maxStr*100).toFixed(0)}%;background:${col}"></div></div>${m.str}</div></td>
+<td>${m.bet.toFixed(3)}</td><td>${m.clo.toFixed(3)}</td><td>${m.eigen.toFixed(3)}</td>
+<td style="font-size:10px">${rol.e} ${rol.r}</td>
+</tr>`;
+}).join('');
+document.getElementById('tabMetrics').innerHTML=`<div class="tbl-wrap"><table class="data-table">
+<thead><tr><th class="left">Actor</th><th>Clús.</th><th>G.Entrada</th><th>G.Salida</th><th>Grado</th><th>Fuerza</th><th>Betweenness</th><th>Closeness</th><th>Eigenvector</th><th>Rol</th></tr></thead>
+<tbody>${rows}</tbody>
+</table>
+<div class="tbl-note"><b style="color:var(--text)">Indicadores (Vela et al., 2022):</b> Grado = número de vínculos directos · Fuerza = suma de pesos de relaciones · Betweenness = centralidad de intermediación (actor como puente en caminos más cortos) · Closeness = centralidad de cercanía (proximidad al resto de la red) · Eigenvector = centralidad de vector propio (calidad e influencia de las conexiones).<br>
+<span style="margin-top:4px;display:block">Vela Meléndez, L., Dávila Cisneros, J. D., y Gonzales Cruz, K. A. (2022). <em>Stakeholders en proyectos de inversión: una herramienta para la gestión de riesgos sociales.</em> ILAE. ISBN 978-628-7532-42-7.</span>
+</div></div>`;
+}
+
+// ─── CLUSTERS TAB ────────────────────────────────────────────────
+function buildClustersTab(){
+let html=`<div style="background:rgba(37,99,235,.06);border:1px solid rgba(37,99,235,.18);border-radius:8px;padding:8px 12px;font-family:monospace;font-size:10px;color:var(--muted);line-height:1.65;margin-bottom:10px">
+<span style="color:var(--accent);text-transform:uppercase;letter-spacing:.06em">Algoritmo · </span>
+Detección de comunidades mediante optimización de modularidad (Louvain). Agrupa actores según densidad de relaciones internas vs. externas. Los colores en el mapa corresponden a cada clúster identificado.
+</div>`;
+clustersData.forEach((cl,ci)=>{
+const col=CC[ci%10];
+const clM=cl.map(id=>metricsData[id]).sort((a,b)=>b.str-a.str);
+const totalStr=clM.reduce((s,m)=>s+m.str,0);
+const density=cl.length>1?(clM.reduce((s,m)=>s+m.deg,0)/(cl.length*(cl.length-1))).toFixed(2):'—';
+const rows=clM.map((m,idx)=>`<tr style="background:${idx===0?col+'15':'transparent'}">
+<td class="left" style="padding:4px 8px;display:flex;align-items:center;gap:4px">
+${idx===0?`<span class="lider-badge" style="background:${col};color:#fff">LÍDER</span>`:''}${esc(m.name)}
+</td>
+<td>${m.deg}</td><td style="color:${col};font-weight:700">${m.str}</td>
+<td>${m.bet.toFixed(2)}</td><td>${m.clo.toFixed(2)}</td><td>${m.eigen.toFixed(2)}</td>
+<td style="font-size:10px;color:var(--muted)">${idx===0?'🏅 Líder':m.bet>0.3?'🔗 Enlace':'· Miembro'}</td>
+</tr>`).join('');
+html+=`<div class="card" style="border-color:${col}40;margin-bottom:10px">
+<div class="card-header" style="background:${col}10;border-left-color:${col};border-bottom-color:${col}30">
+<div style="width:11px;height:11px;border-radius:50%;background:${col};box-shadow:0 0 6px ${col}"></div>
+<span style="font-weight:700;color:${col}">Clúster ${ci+1} · ${CN[ci%10]}</span>
+<span style="font-family:monospace;font-size:10px;color:var(--muted);margin-left:8px">${cl.length} actores · Fuerza total: ${totalStr} · Densidad: ${density}</span>
+</div>
+<table class="data-table">
+<thead><tr><th class="left">Actor</th><th>Grado</th><th>Fuerza</th><th>Betweenness</th><th>Closeness</th><th>Eigenvector</th><th>Rol</th></tr></thead>
+<tbody>${rows}</tbody>
+</table>
+</div>`;
+});
+document.getElementById('tabClusters').innerHTML=html;
+}
+
+// ─── CHARACTERIZATION TAB ────────────────────────────────────────
+function buildCharTab(){
+const maxStr=Math.max(...metricsData.map(m=>m.str),1);
+let html=`<div style="background:rgba(37,99,235,.06);border:1px solid rgba(37,99,235,.18);border-radius:8px;padding:8px 12px;font-family:monospace;font-size:10px;color:var(--muted);line-height:1.65;margin-bottom:10px">
+<span style="color:var(--accent);text-transform:uppercase;letter-spacing:.06em">Marco teórico · </span>
+Caracterización basada en el modelo de Mitchell, Agle y Wood (poder, legitimidad y urgencia) integrado al Análisis de Redes Sociales, según Vela Meléndez et al. (2022).
+</div>`;
+metricsData.forEach(m=>{
+const ci=clusterOf[m.id]||0, col=CC[ci%10];
+const rol=roleOf(m,maxStr);
+const typ=typologyOf(m);
+const rels=actors.map((other,j)=>{if(j===m.id)return null;const w=Math.max(relMatrix[`${m.id}_${j}`]||0,relMatrix[`${j}_${m.id}`]||0);return w>0?{name:other,w}:null;}).filter(Boolean);
+const relStr=rels.length?rels.map(r=>`${esc(r.name)} (${r.w})`).join(', '):'Sin relaciones registradas';
+const pow=m.str/maxStr>0.5?'Alto':'Medio-Bajo';
+const leg=m.deg>2?'Alta':'Media-Baja';
+const urg=m.bet>0.3?'Alta':'Media';
+html+=`<div class="char-card" style="border:1px solid ${col}35;margin-bottom:10px">
+<div class="char-header" style="background:${col}10;border-bottom:1px solid ${col}25">
+<div style="width:10px;height:10px;border-radius:50%;background:${col};box-shadow:0 0 6px ${col}"></div>
+<span style="font-weight:700;color:${col};font-size:14px">${esc(m.name)}</span>
+<span style="font-family:monospace;font-size:10px;color:var(--muted)">Actor ${m.id+1} · Clúster ${ci+1} · ${CN[ci%10]}</span>
+<span style="margin-left:auto;font-family:monospace;font-size:10px;padding:2px 8px;border-radius:20px;background:${col}15;border:1px solid ${col}40;color:${col}">${rol.e} ${rol.r}</span>
+</div>
+<div class="char-body">
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-bottom:10px">
+${[['Grado Total',m.deg],['Fuerza',m.str],['G.Entrada',m.dIn],['G.Salida',m.dOut],['Betweenness',m.bet.toFixed(2)],['Closeness',m.clo.toFixed(2)],['Eigenvector',m.eigen.toFixed(2)]].map(([l,v])=>`
+<div style="background:var(--surf2);border:1px solid var(--border);border-radius:7px;padding:7px;text-align:center">
+<div style="font-family:monospace;font-size:14px;font-weight:700;color:${col}">${v}</div>
+<div style="font-family:monospace;font-size:9px;color:var(--muted);text-transform:uppercase;margin-top:2px">${l}</div>
+</div>`).join('')}
+</div>
+<div style="margin-bottom:8px">
+<div style="font-family:monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Atributos (Mitchell et al.)</div>
+<div class="attr-row">
+<span class="attr-badge" style="background:rgba(37,99,235,.12);border:1px solid rgba(37,99,235,.3);color:var(--accent)">Poder: ${pow}</span>
+<span class="attr-badge" style="background:rgba(5,150,105,.12);border:1px solid rgba(5,150,105,.3);color:var(--green)">Legitimidad: ${leg}</span>
+<span class="attr-badge" style="background:rgba(234,88,12,.12);border:1px solid rgba(234,88,12,.3);color:var(--orange)">Urgencia: ${urg}</span>
+<span class="attr-badge" style="background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.3);color:var(--purple)">Tipología: ${typ.tipo}</span>
+</div>
+</div>
+<div style="font-size:12px;color:var(--muted);line-height:1.6">
+<b style="color:var(--text)">Relaciones identificadas:</b> ${relStr}<br>
+<b style="color:var(--text)">Interpretación:</b> ${typ.desc}. ${
+m.bet>0.4?'Es un actor puente crítico cuya desvinculación afectaría la cohesión de la red. ':''
+}${m.deg===0?'Actor sin relaciones registradas; se recomienda diagnóstico de posición e intereses. ':''
+}${m.eigen>0.6?'Alta calidad de conexiones: sus vínculos con actores influyentes amplifican su impacto en la red. ':''}
+</div>
+</div>
+</div>`;
+});
+document.getElementById('tabChar').innerHTML=html;
+}
+
+// ─── RECS TAB ────────────────────────────────────────────────────
+function buildRecsTab(){
+const sorted=[...metricsData].sort((a,b)=>b.str-a.str);
+const maxStr=Math.max(...metricsData.map(m=>m.str),1);
+const cols=['#ea580c','#ca8a04','#2563eb','#059669','#7c3aed','#db2777','#0891b2','#65a30d','#e11d48','#8b5cf6'];
+const icons=['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟'];
+const getStrat=(m,rank)=>{
+const typ=typologyOf(m);
+if(rank===0)return{label:'Alianza Estratégica',desc:`Establecer acuerdo formal de colaboración. Involucrar en la toma de decisiones críticas. Como actor de mayor influencia en la red (Fuerza=${m.str}), su apoyo es determinante para la viabilidad del proyecto.`};
+if(rank===1)return{label:'Gestión Activa',desc:`Mantener comunicación continua mediante reuniones periódicas. Incluir en comités técnicos de seguimiento. Su posición en la red (Grado=${m.deg}) hace que sus decisiones afecten múltiples actores.`};
+if(m.bet>0.4)return{label:'Gestión de Puente',desc:`Actor con alta centralidad de intermediación (${m.bet.toFixed(2)}). Gestionar su participación es clave para evitar fragmentación de la red. Puede actuar como mediador en conflictos entre grupos.`};
+if(m.clo>0.5)return{label:'Facilitador de Información',desc:`Buena cercanía al resto de la red (${m.clo.toFixed(2)}). Utilizar como canal de comunicación y difusión. Su posición permite que la información llegue rápidamente a todos los actores.`};
+if(m.deg<=1)return{label:'Activación Estratégica',desc:`Actor periférico o con baja conectividad. Identificar sus intereses específicos mediante diálogo directo. Activarlo puede fortalecer la red y reducir riesgos de oposición latente.`};
+return{label:'Participación Consultiva',desc:`Convocar en hitos importantes del proyecto. Considerar sus intereses en el diseño de estrategias. Su nivel de participación (${typ.tipo}) sugiere que puede escalar su compromiso con el proyecto.`};
+};
+let html=`<div class="rec-note"><span style="color:var(--accent);font-family:monospace;font-size:10px;text-transform:uppercase;letter-spacing:.06em">Marco metodológico · </span>
+Las recomendaciones se basan en la propuesta de Vela Meléndez et al. (2022) para la valoración de stakeholders en proyectos de inversión, integrando el análisis de redes sociales (centralidad ponderada, intermediación y eigenvector) con el modelo de poder-legitimidad-urgencia de Mitchell, Agle y Wood.</div>`;
+sorted.forEach((m,i)=>{
+const col=cols[i%10];
+const st=getStrat(m,i);
+const rol=roleOf(m,maxStr);
+const typ=typologyOf(m);
+html+=`<div class="rec-card" style="border:1px solid ${col}35;border-left:4px solid ${col}">
+<div class="rec-header">
+<span class="rec-icon">${icons[i%10]}</span>
+<div style="flex:1"><div class="rec-name" style="color:${col}">${esc(m.name)}</div>
+<div class="rec-meta">Fuerza:${m.str} · Grado:${m.deg} · Betweenness:${m.bet.toFixed(2)} · Tipo:${typ.tipo}</div></div>
+<div class="rec-badge" style="background:${col}18;border:1px solid ${col}40;color:${col}">${st.label}</div>
+</div>
+<div class="rec-body" style="background:${col}05">
+<b style="color:${col}">Recomendación para la Gerencia: </b>${st.desc}
+${m.bet>0.4?`<div style="margin-top:5px;color:var(--orange);font-size:11px">⚠ Actor puente crítico: su desvinculación fragmentaría la red de colaboración del proyecto.</div>`:''}
+${m.eigen>0.6?`<div style="margin-top:4px;color:var(--green);font-size:11px">✦ Alta calidad de conexiones: sus vínculos multiplican el impacto de cualquier acción coordinada con él.</div>`:''}
+</div>
+</div>`;
+});
+document.getElementById('tabRecs').innerHTML=html;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REPORT GENERATION
+// ═══════════════════════════════════════════════════════════════════
+function openReportModal(){document.getElementById('reportModal').classList.add('open');}
+function closeReportModal(){document.getElementById('reportModal').classList.remove('open');}
+
+function doReport(){
+closeReportModal();
+const body=buildReportHTML();
+const win=window.open('','_blank','width=900,height=700,scrollbars=yes');
+if(!win){alert('Tu navegador bloqueó la ventana emergente. Por favor permite las ventanas emergentes para este sitio e intenta de nuevo.');return;}
+win.document.write(`<!DOCTYPE html><html lang="es"><head>
+<meta charset="UTF-8">
+<title>Informe de Actores Sociales</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans','Georgia',serif;background:#fff;color:#1e293b;font-size:13px}
+.rpt-page{padding:20mm 18mm;min-height:277mm;page-break-after:always;position:relative}
+.rpt-page:last-child{page-break-after:auto}
+.rpt-cover{background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40mm 25mm}
+.rpt-cover h1{font-size:2rem;margin-bottom:14px;color:#fff;line-height:1.3}
+.rpt-cover .rpt-sub{font-size:12px;color:rgba(255,255,255,.9);max-width:520px;margin:0 auto 24px;line-height:1.6}
+.rpt-cover .rpt-meta{font-family:'IBM Plex Mono',monospace;font-size:10px;color:rgba(255,255,255,.7);margin-top:40px;line-height:1.7}
+.cover-stats{display:flex;gap:32px;margin:28px 0;flex-wrap:wrap;justify-content:center}
+.cover-stat{text-align:center}
+.cover-stat-val{font-size:2rem;font-weight:700;color:#fff;font-family:'IBM Plex Mono',monospace;line-height:1}
+.cover-stat-lbl{font-size:10px;color:rgba(255,255,255,.7);text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.rpt-h1{font-size:18px;color:#1e293b;border-bottom:3px solid #2563eb;padding-bottom:6px;margin-bottom:16px;margin-top:0}
+.rpt-h2{font-size:13px;color:#1e293b;margin-bottom:8px;margin-top:20px;border-left:4px solid #2563eb;padding-left:8px;font-weight:600}
+.rpt-p{font-size:12px;line-height:1.75;color:#2d3748;margin-bottom:10px;text-align:justify}
+.rpt-cite{font-size:10px;color:#64748b;font-style:italic;margin-top:6px;margin-bottom:10px;border-left:2px solid #cbd5e0;padding-left:8px;line-height:1.6}
+.rpt-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px}
+.rpt-table th{background:#1e293b;color:#fff;padding:6px 8px;text-align:center;font-size:10px;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.rpt-table th.L{text-align:left}
+.rpt-table td{padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:11px;color:#2d3748}
+.rpt-table td.L{text-align:left}
+.rpt-table tr:nth-child(even) td{background:#f7fafc}
+.rpt-ref{font-size:11px;color:#2d3748;line-height:1.7;margin-bottom:7px;padding-left:22px;text-indent:-22px}
+.rpt-graph-box{border:2px dashed #cbd5e0;border-radius:8px;padding:18px;text-align:center;color:#64748b;font-size:11px;background:#f7fafc;margin:14px 0}
+.rpt-graph-img{max-width:100%;height:auto;border:1px solid #e2e8f0;border-radius:8px;margin:14px 0;background:#f8f9fb}
+.no-break{page-break-inside:avoid}
+.print-btn{position:fixed;bottom:24px;right:24px;padding:12px 24px;background:#2563eb;color:#fff;border:none;border-radius:8px;font-family:'IBM Plex Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 4px 16px rgba(37,99,235,.4);z-index:999}
+.print-btn:hover{background:#1d4ed8}
+@media print{
+.print-btn{display:none!important}
+body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rpt-page{page-break-after:always}
+.rpt-cover{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head><body>
+<button class="print-btn" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+${body}
+</body></html>`);
+win.document.close();
+}
+
+function buildReportHTML(){
+const maxStr=Math.max(...metricsData.map(m=>m.str),1);
+const today=new Date().toLocaleDateString('es-PE',{year:'numeric',month:'long',day:'numeric'});
+const sorted=[...metricsData].sort((a,b)=>b.str-a.str);
+const totalLinks=linksData.length;
+const totalWeight=linksData.reduce((s,l)=>s+l.weight,0);
+const density=actors.length>1?(2*totalLinks/(actors.length*(actors.length-1))).toFixed(3):0;
+const scopeText=scopeLabels[analysisScope]||'Proyecto';
+const scopeTextLower=scopeText.toLowerCase();
+
+// ── Page 1: Cover ──
+let html=`<div class="rpt-page rpt-cover">
+<div style="font-family:monospace;font-size:12px;color:rgba(255,255,255,.7);letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px">Análisis de Redes Sociales · Teoría de Grafos</div>
+<h1 style="font-size:2.2rem;margin-bottom:12px;color:#fff">Informe de Análisis de Actores Sociales</h1>
+<div class="rpt-sub">Mapeo, caracterización y recomendaciones estratégicas para la gestión de stakeholders basado en la metodología de valoración de actores de Vela Meléndez et al. (2022)</div>
+<div style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:rgba(255,255,255,.95);margin:20px 0;padding:18px 28px;background:rgba(255,255,255,.18);border-radius:10px;border:2px solid rgba(255,255,255,.4)">
+<strong>${scopeText}:</strong><br><span style="font-size:16px;font-weight:700">${esc(analysisName)}</span>
+</div>
+<div style="display:flex;gap:40px;margin:32px 0;flex-wrap:wrap;justify-content:center">
+${[['Actores identificados',actors.length],['Relaciones mapeadas',totalLinks],['Peso total de red',totalWeight],['Clústeres detectados',clustersData.length],['Densidad de red',density]].map(([l,v])=>`<div style="text-align:center"><div style="font-size:2rem;font-weight:700;color:#fff;font-family:monospace">${v}</div><div style="font-size:11px;color:rgba(255,255,255,.7);text-transform:uppercase;letter-spacing:.06em;margin-top:4px">${l}</div></div>`).join('')}
+</div>
+<div class="rpt-meta">
+Generado el ${today}<br>
+<strong>ValorAct</strong> - Herramienta de Valoración de Actores Sociales<br>
+Grupo de Investigación Sociedad y Economía - GRISE - UNPRG<br>
+Referencia: Vela Meléndez, L., Dávila Cisneros, J. D., y Gonzales Cruz, K. A. (2022).<br>
+Stakeholders en proyectos de inversión: una herramienta para la gestión de riesgos sociales. ILAE. ISBN 978-628-7532-42-7
+</div>
+</div>`;
+
+// ── Page 2: Marco teórico ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">1. Marco Teórico-Conceptual</h1>
+<h2 class="rpt-h2">1.1 Concepto de Stakeholders</h2>
+<p class="rpt-p">Los stakeholders o grupos de interés son todos los individuos o grupos que se encuentran involucrados en una organización, ${scopeTextLower} o territorio, y que se ven afectados —o pueden afectar— las decisiones y resultados de dicha organización. Según Vela Meléndez et al. (2022), los grupos de interés son aquellos grupos o individuos que afectan o son afectados por las disposiciones de una organización, por lo cual siempre deben ser tomados en cuenta cuando se realice una planeación estratégica, ya que poseen un grado de relevancia importante respecto al crecimiento de la entidad.</p>
+<p class="rpt-p">Los stakeholders se clasifican en primarios y secundarios: los primarios son aquellos cuya participación es clave para el progreso del ${scopeTextLower}, mientras que los secundarios no tienen una relación económica directa. También se dividen en internos (propietarios, trabajadores, directivos) y externos (competencia, administraciones públicas, medios de comunicación, comunidades).</p>
+<p class="rpt-cite">Fuente: Vela Meléndez, L., Dávila Cisneros, J. D., y Gonzales Cruz, K. A. (2022). Stakeholders en proyectos de inversión: una herramienta para la gestión de riesgos sociales. ILAE. https://libroselectronicos.ilae.edu.co/index.php/ilae/catalog/view/325/721/1473</p>
+<h2 class="rpt-h2">1.2 Atributos de los Stakeholders: Poder, Legitimidad y Urgencia</h2>
+<p class="rpt-p">El modelo de Mitchell, Agle y Wood, adoptado en la propuesta metodológica de Vela Meléndez et al. (2022), establece tres atributos fundamentales para la valoración de los actores sociales:</p>
+<p class="rpt-p"><strong>Poder:</strong> Capacidad del stakeholder de influir en las decisiones del ${scopeTextLower}, imposición de sus deseos ante otros actores, y control sobre recursos clave. Los actores con alto poder pueden imponerse sobre la organización.</p>
+<p class="rpt-p"><strong>Legitimidad:</strong> Percepción de que las acciones del actor son apropiadas o deseables dentro de un sistema de normas, creencias y valores. Incluye legitimidad pragmática (alineación de objetivos), moral (cumplimiento normativo) y cognitiva (verificación de acciones).</p>
+<p class="rpt-p"><strong>Urgencia:</strong> Grado en que los stakeholders consideran importantes sus demandas y exigen atención inmediata. Involucra sensibilidad temporal y criticabilidad de los reclamos.</p>
+<p class="rpt-p">La combinación de estos atributos genera diferentes tipologías: <em>Definitivos</em> (poder+legitimidad+urgencia), <em>Dominantes</em> (poder+legitimidad), <em>Peligrosos</em> (poder+urgencia), <em>Dependientes</em> (legitimidad+urgencia), y actores latentes con un solo atributo (Discrecionales, Reclamantes, Inactivos).</p>
+<p class="rpt-cite">Fuente: Vela Meléndez et al. (2022), Cap. 2, pp. 35-40.</p>
+<h2 class="rpt-h2">1.3 Análisis de Redes Sociales (ARS) y Teoría de Grafos</h2>
+<p class="rpt-p">Según Vela Meléndez et al. (2022), una red social es una estructura social constituida por un conjunto de actores y configurada como una serie de relaciones entre ellos, que pueden ser representadas como grafos compuestos por nodos (actores) y aristas (relaciones). El Análisis de Redes Sociales (ARS o SNA por sus siglas en inglés) es un conjunto de técnicas para el estudio formal de las relaciones entre actores y para analizar las estructuras sociales que surgen de dichas relaciones.</p>
+<p class="rpt-p">Los principales indicadores utilizados en el ARS son: (1) <strong>Grado de centralidad:</strong> número de vínculos directos de un nodo; (2) <strong>Centralidad de intermediación (Betweenness):</strong> frecuencia con que un nodo actúa como puente en los caminos más cortos entre otros pares de actores; (3) <strong>Centralidad de cercanía (Closeness):</strong> proximidad promedio de un actor al resto de la red; (4) <strong>Centralidad de vector propio (Eigenvector):</strong> medida de influencia que pondera tanto el número como la calidad de las conexiones; y (5) <strong>Modularidad:</strong> medición de la fuerza de división de la red en comunidades o clústeres.</p>
+<p class="rpt-cite">Fuente: Vela Meléndez et al. (2022), Cap. 2, pp. 44-52. Basado en Barnes (1972), Aguirre (2014), Sanz (2003).</p>
+</div>`;
+
+// ── Page 3: Actor list + matrix ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">2. Listado de Actores Identificados</h1>
+<p class="rpt-p">A continuación se presenta el listado completo de los ${actors.length} actores sociales identificados en el análisis del ${scopeTextLower}: <strong>${esc(analysisName)}</strong>, con sus principales indicadores de posición en la red.</p>
+<table class="rpt-table">
+<thead><tr><th>N°</th><th class="left">Actor Social</th><th>Clúster</th><th>Grado</th><th>Fuerza</th><th>Rol en Red</th><th>Tipología</th></tr></thead>
+<tbody>${sorted.map((m,i)=>{
+const rol=roleOf(m,maxStr);const typ=typologyOf(m);
+return`<tr><td>${i+1}</td><td class="left">${esc(m.name)}</td><td>Clúster ${clusterOf[m.id]+1}</td><td>${m.deg}</td><td>${m.str}</td><td>${rol.r}</td><td>${typ.tipo}</td></tr>`;
+}).join('')}</tbody>
+</table>
+<h1 class="rpt-h1" style="margin-top:28px">3. Matriz de Relaciones</h1>
+<p class="rpt-p">La siguiente tabla resume las relaciones entre actores. Los valores indican: 1 = Relación básica o casual, 2 = Relación sustancial, 3 = Relación relevante / Proyectos comunes.</p>
+<table class="rpt-table" style="font-size:9px">
+<thead><tr><th class="left">Actor</th>${actors.map((_,j)=>`<th>A${j+1}</th>`).join('')}</tr></thead>
+<tbody>${actors.map((name,i)=>`<tr><td class="left" style="font-weight:600">A${i+1}: ${esc(name)}</td>${actors.map((_,j)=>{
+if(i===j)return`<td style="background:#f0f0f0;color:#999">—</td>`;
+const w=Math.max(relMatrix[`${i}_${j}`]||0,relMatrix[`${j}_${i}`]||0);
+return`<td style="${w>0?'font-weight:600;color:'+(w===1?'#16a34a':w===2?'#ca8a04':'#ea580c'):''}">${w||''}</td>`;
+}).join('')}</tr>`).join('')}</tbody>
+</table>
+
+<!-- ─── NETWORK GRAPH IMAGE PLACEHOLDER ─── -->
+<h1 class="rpt-h1" style="margin-top:28px">4. Mapa de Red de Actores</h1>
+<p class="rpt-p">A continuación se presenta la visualización gráfica de la red de actores sociales. Los nodos representan a los actores y las líneas representan las relaciones entre ellos. El grosor de la línea indica la intensidad de la relación (1=Básica, 2=Sustancial, 3=Relevante). Los colores agrupan a los actores por clústeres o comunidades detectadas.</p>
+<div class="rpt-graph-box" style="margin:20px 0;padding:24px">
+<div style="font-size:13px;color:#475569;margin-bottom:12px"><strong>📊 Instrucciones para incluir el gráfico:</strong></div>
+<ol style="text-align:left;font-size:12px;color:#64748b;line-height:1.8;max-width:500px;margin:0 auto">
+<li>Regrese a la herramienta web en la pestaña "Mapa"</li>
+<li>Realice una captura de pantalla del gráfico de red (tecla ImprPant o herramienta de recortes)</li>
+<li>Pegue la imagen en su editor de texto o PDF</li>
+<li>Opcional: Use la función de impresión del navegador para guardar el gráfico como PDF</li>
+</ol>
+<div style="margin-top:16px;font-size:11px;color:#94a3b8">
+<strong>Nota:</strong> El gráfico interactivo está disponible en la herramienta web. Para el informe impreso, se recomienda capturar la visualización cuando la red esté en su posición óptima.
+</div>
+</div>
+</div>`;
+
+// ── Page 4: Indicators ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">5. Indicadores de Centralidad y Posición en la Red</h1>
+<p class="rpt-p">Los indicadores de centralidad permiten identificar cuáles actores son más influyentes, cuáles actúan como puentes entre grupos, y cuáles están más integrados a la estructura de la red. Estos indicadores son fundamentales para priorizar las estrategias de relacionamiento y gestión de riesgos sociales (Vela Meléndez et al., 2022).</p>
+<table class="rpt-table">
+<thead><tr><th class="left">Actor</th><th>Clúster</th><th>G. Entrada</th><th>G. Salida</th><th>Grado Total</th><th>Fuerza</th><th>Betweenness</th><th>Closeness</th><th>Eigenvector</th><th>Rol</th></tr></thead>
+<tbody>${[...metricsData].sort((a,b)=>b.str-a.str).map((m,idx)=>{
+const rol=roleOf(m,maxStr);
+return`<tr style="background:${idx%2===0?'#fff':'#f7fafc'}"><td class="left">${esc(m.name)}</td><td>${clusterOf[m.id]+1}</td><td>${m.dIn}</td><td>${m.dOut}</td><td style="font-weight:700">${m.deg}</td><td>${m.str}</td><td>${m.bet.toFixed(3)}</td><td>${m.clo.toFixed(3)}</td><td>${m.eigen.toFixed(3)}</td><td>${rol.r}</td></tr>`;
+}).join('')}</tbody>
+</table>
+<p class="rpt-cite">Metodología: Vela Meléndez et al. (2022), pp. 48-52. Betweenness y Closeness según Freeman (2012). Eigenvector según Veda (cit. en Vela Meléndez et al., 2022).</p>
+<h2 class="rpt-h2">Resumen Estadístico de la Red</h2>
+<table class="rpt-table">
+<thead><tr><th class="left">Indicador</th><th>Valor</th><th class="left">Interpretación</th></tr></thead>
+<tbody>
+<tr><td class="left">N° de actores (nodos)</td><td>${actors.length}</td><td class="left">Tamaño total de la red analizada</td></tr>
+<tr style="background:#f7fafc"><td class="left">N° de relaciones (aristas)</td><td>${totalLinks}</td><td class="left">Total de vínculos identificados</td></tr>
+<tr><td class="left">Peso total de la red</td><td>${totalWeight}</td><td class="left">Suma de todos los valores de relación</td></tr>
+<tr style="background:#f7fafc"><td class="left">Densidad de la red</td><td>${density}</td><td class="left">Proporción de relaciones existentes sobre posibles (0-1)</td></tr>
+<tr><td class="left">N° de clústeres</td><td>${clustersData.length}</td><td class="left">Comunidades detectadas por modularidad</td></tr>
+<tr style="background:#f7fafc"><td class="left">Actor más central</td><td>${esc(sorted[0]?.name||'—')}</td><td class="left">Mayor fuerza ponderada en la red</td></tr>
+<tr><td class="left">Actor puente principal</td><td>${esc([...metricsData].sort((a,b)=>b.bet-a.bet)[0]?.name||'—')}</td><td class="left">Mayor centralidad de intermediación</td></tr>
+</tbody>
+</table>
+</div>`;
+
+// ── Page 5: Clusters ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">6. Análisis de Clústeres (Comunidades)</h1>
+<p class="rpt-p">Mediante el algoritmo de detección de comunidades por optimización de modularidad (Louvain), se identificaron ${clustersData.length} clúster(es) o comunidades en la red del ${scopeTextLower}: <strong>${esc(analysisName)}</strong>. Según Vela Meléndez et al. (2022), las redes con gran modularidad tienen conexiones sólidas entre los nodos dentro de los módulos, pero escasas conexiones entre nodos en diferentes módulos, lo que indica la existencia de grupos de actores con mayor afinidad o colaboración entre sí.</p>
+${clustersData.map((cl,ci)=>{
+const clM=cl.map(id=>metricsData[id]).sort((a,b)=>b.str-a.str);
+const totalStr=clM.reduce((s,m)=>s+m.str,0);
+const density=cl.length>1?(clM.reduce((s,m)=>s+m.deg,0)/(cl.length*(cl.length-1))).toFixed(2):'—';
+return`<h2 class="rpt-h2">Clúster ${ci+1}: ${CN[ci%10]} (${cl.length} actores)</h2>
+<p class="rpt-p">Fuerza total: ${totalStr} · Densidad interna: ${density} · Líder: ${esc(clM[0]?.name||'—')}</p>
+<table class="rpt-table">
+<thead><tr><th class="left">Actor</th><th>Grado</th><th>Fuerza</th><th>Betweenness</th><th>Closeness</th><th>Eigenvector</th><th>Rol</th></tr></thead>
+<tbody>${clM.map((m,idx)=>{const rol=roleOf(m,maxStr);return`<tr style="background:${idx%2===0?'#fff':'#f7fafc'}"><td class="left">${idx===0?'[LÍDER] ':''} ${esc(m.name)}</td><td>${m.deg}</td><td>${m.str}</td><td>${m.bet.toFixed(2)}</td><td>${m.clo.toFixed(2)}</td><td>${m.eigen.toFixed(2)}</td><td>${rol.r}</td></tr>`;}).join('')}</tbody>
+</table>`;
+}).join('')}
+</div>`;
+
+// ── Page 6: Characterization ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">7. Caracterización Individual de Actores</h1>
+<p class="rpt-p">A continuación se presenta la caracterización individual de cada actor social del ${scopeTextLower}: <strong>${esc(analysisName)}</strong>, incluyendo sus indicadores de posición en la red, atributos según el modelo de poder-legitimidad-urgencia, relaciones identificadas y una interpretación de su rol estratégico.</p>
+${[...metricsData].sort((a,b)=>b.str-a.str).map((m,rank)=>{
+const rol=roleOf(m,maxStr);
+const typ=typologyOf(m);
+const rels=actors.map((other,j)=>{if(j===m.id)return null;const w=Math.max(relMatrix[`${m.id}_${j}`]||0,relMatrix[`${j}_${m.id}`]||0);return w>0?`${esc(other)} (nivel ${w})`:null;}).filter(Boolean);
+const pow=m.str/maxStr>0.5?'Alto':'Medio-Bajo';
+const leg=m.deg>2?'Alta':'Media-Baja';
+const urg=m.bet>0.3?'Alta':'Media';
+return`<table class="rpt-table" style="margin-bottom:12px">
+<thead><tr><th class="left" colspan="4" style="font-size:12px">Actor ${rank+1}: ${esc(m.name)} · ${typ.tipo} · ${rol.r}</th></tr></thead>
+<tbody>
+<tr><td class="left" style="font-weight:600;width:18%">Clúster</td><td>${clusterOf[m.id]+1} · ${CN[clusterOf[m.id]%10]}</td><td class="left" style="font-weight:600;width:18%">Grado total</td><td>${m.deg}</td></tr>
+<tr style="background:#f7fafc"><td class="left" style="font-weight:600">Fuerza</td><td>${m.str}</td><td class="left" style="font-weight:600">Betweenness</td><td>${m.bet.toFixed(3)}</td></tr>
+<tr><td class="left" style="font-weight:600">Closeness</td><td>${m.clo.toFixed(3)}</td><td class="left" style="font-weight:600">Eigenvector</td><td>${m.eigen.toFixed(3)}</td></tr>
+<tr style="background:#f7fafc"><td class="left" style="font-weight:600">Poder</td><td>${pow}</td><td class="left" style="font-weight:600">Legitimidad</td><td>${leg}</td></tr>
+<tr><td class="left" style="font-weight:600">Urgencia</td><td>${urg}</td><td class="left" style="font-weight:600">G. Entrada / Salida</td><td>${m.dIn} / ${m.dOut}</td></tr>
+<tr style="background:#f7fafc"><td class="left" style="font-weight:600">Relaciones</td><td colspan="3">${rels.length?rels.join(', '):'Sin relaciones registradas'}</td></tr>
+<tr><td class="left" style="font-weight:600">Interpretación</td><td colspan="3" style="font-style:italic;color:#444">${typ.desc}.${m.bet>0.4?' Actor puente crítico para la cohesión de la red.':''}${m.eigen>0.6?' Sus conexiones con actores influyentes amplifican su impacto.':''}</td></tr>
+</tbody>
+</table>`;
+}).join('')}
+</div>`;
+
+// ── Page 7: Recommendations ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">8. Recomendaciones Estratégicas para la Gerencia</h1>
+<p class="rpt-p">Las siguientes recomendaciones se derivan del análisis de posición, centralidad y tipología de los actores sociales identificados en el ${scopeTextLower}: <strong>${esc(analysisName)}</strong>. Están formuladas para orientar la gestión estratégica, siguiendo la propuesta metodológica de Vela Meléndez et al. (2022) que integra el Análisis de Redes Sociales con el modelo de gestión de riesgos sociales.</p>
+<h2 class="rpt-h2">8.1 Recomendaciones por Actor</h2>
+${[...metricsData].sort((a,b)=>b.str-a.str).map((m,i)=>{
+const typ=typologyOf(m);
+const rol=roleOf(m,maxStr);
+const strats=[
+{label:'Alianza Estratégica',desc:`Formalizar acuerdo de colaboración. Incluir en toma de decisiones críticas. Su apoyo es determinante para la viabilidad del ${scopeTextLower}.`},
+{label:'Gestión Activa',desc:`Comunicación continua y reuniones periódicas. Incluir en comités de seguimiento. Su red de contactos es estratégica.`},
+];
+const getS=(m2,rank)=>{
+if(rank===0)return strats[0];
+if(rank===1)return strats[1];
+if(m2.bet>0.4)return{label:'Gestión de Puente',desc:`Alta intermediación (${m2.bet.toFixed(2)}). Gestionar activamente para evitar fragmentación de la red. Potencial mediador en conflictos.`};
+if(m2.clo>0.5)return{label:'Canal de Comunicación',desc:`Buena cercanía (${m2.clo.toFixed(2)}). Usar como canal de difusión. La información llega rápido a través de él/ella.`};
+if(m2.deg<=1)return{label:'Activación',desc:`Actor periférico. Mapear intereses concretos y diseñar estrategia de vinculación progresiva.`};
+return{label:'Participación Consultiva',desc:`Involucrar en hitos clave. Sus intereses como actor ${typ.tipo} deben ser considerados en el diseño del ${scopeTextLower}.`};
+};
+const st=getS(m,i);
+return`<table class="rpt-table" style="margin-bottom:8px">
+<thead><tr><th class="left" style="width:25%">${esc(m.name)}</th><th class="left" style="color:#64748b;font-weight:400">${st.label} · ${rol.r} · ${typ.tipo}</th></tr></thead>
+<tbody><tr><td colspan="2" class="left" style="font-size:11px;padding:7px 8px">${st.desc}${m.bet>0.4?' ⚠ Actor puente crítico: su desvinculación fragmentaría la red.':''}${m.eigen>0.6?' ✦ Alta calidad de conexiones: acciones coordinadas con él tienen efecto multiplicador.':''}</td></tr></tbody>
+</table>`;
+}).join('')}
+<h2 class="rpt-h2">8.2 Recomendaciones Generales de Gestión de la Red</h2>
+<p class="rpt-p"><strong>Fortalecer la cohesión entre clústeres:</strong> Se identificaron ${clustersData.length} comunidades o clústeres en la red. Los actores con alta intermediación (Betweenness) son los puentes entre estas comunidades y deben ser gestionados prioritariamente para evitar la fragmentación del tejido social del ${scopeTextLower}.</p>
+<p class="rpt-p"><strong>Gestión diferenciada según tipología:</strong> Los actores "Definitivos" (poder+legitimidad+urgencia) requieren atención inmediata y negociación directa. Los actores "Dominantes" deben ser incluidos en decisiones estratégicas. Los actores "Dependientes" necesitan apoyo institucional para participar efectivamente.</p>
+<p class="rpt-p"><strong>Monitoreo continuo:</strong> Las relaciones entre actores son dinámicas. Se recomienda actualizar el mapa de actores al menos cada seis meses o ante cambios significativos en el contexto del ${scopeTextLower} (nuevas alianzas, conflictos, cambios de liderazgo).</p>
+<p class="rpt-p"><strong>Gestión de riesgos sociales:</strong> Los actores con alta urgencia y bajo poder (Reclamantes) y los actores con alta intermediación son los principales fuentes de riesgo social para el ${scopeTextLower}. Se recomienda diseñar mecanismos de participación y diálogo que prevengan la escalada de conflictos.</p>
+<p class="rpt-cite">Fuente: Vela Meléndez et al. (2022), Cap. 4 y 5, pp. 63-115.</p>
+</div>`;
+
+// ── Page 8: References ──
+html+=`<div class="rpt-page">
+<h1 class="rpt-h1">9. Referencias Bibliográficas</h1>
+<p class="rpt-p">Las siguientes referencias sustentan el marco teórico-metodológico utilizado en este informe:</p>
+<p class="rpt-ref">Aguirre, J. L. (2014). Actores, relaciones y estructuras: introducción al análisis de redes sociales. <em>Hologramatica</em>, 7(20), 161-187.</p>
+<p class="rpt-ref">Barnes, J. A. (1972). <em>Social networks</em>. Addison-Wesley.</p>
+<p class="rpt-ref">Cartwright, D., y Harary, F. (1956). Structural balance: a generalization of Heider's theory. <em>Psychological Review</em>, 63(5), 277-293.</p>
+<p class="rpt-ref">Freeman, L. C. (2012). <em>El desarrollo del análisis de redes sociales: un estudio de sociología de la ciencia</em>. Palibrio.</p>
+<p class="rpt-ref">Galaskiewicz, J., y Wasserman, S. (1993). Social network analysis: concepts, methodology, and directions for the 1990s. <em>Sociological Methods & Research</em>, 22(1), 3-22.</p>
+<p class="rpt-ref">Lozares, C. (1996). La teoría de redes sociales. <em>Papers</em>, 48, 103-126.</p>
+<p class="rpt-ref">Mitchell, R. K., Agle, B. R., y Wood, D. J. (1997). Toward a theory of stakeholder identification and salience: Defining the principle of who and what really counts. <em>Academy of Management Review</em>, 22(4), 853-886.</p>
+<p class="rpt-ref">Monsalve, M. (2008). <em>Análisis de redes sociales: un tutorial</em>. Universidad de Chile.</p>
+<p class="rpt-ref">Sanz, L. (2003). Análisis de redes sociales: o cómo representar las estructuras sociales subyacentes. <em>Apuntes de Ciencia y Tecnología</em>, 7, 21-29.</p>
+<p class="rpt-ref">Scott, J. (2017). <em>Social network analysis</em> (4.ª ed.). Sage.</p>
+<p class="rpt-ref"><strong>Vela Meléndez, L., Dávila Cisneros, J. D., y Gonzales Cruz, K. A. (2022). <em>Stakeholders en proyectos de inversión: una herramienta para la gestión de riesgos sociales</em>. Instituto Latinoamericano de Altos Estudios (ILAE). ISBN 978-628-7532-42-7. https://libroselectronicos.ilae.edu.co/index.php/ilae/catalog/view/325/721/1473</strong></p>
+<p class="rpt-ref">Vela Meléndez, L. (2017). <em>Propuesta metodológica para la valoración de stakeholders en proyectos de inversión: Una herramienta para la gestión de riesgos sociales</em> [Tesis doctoral]. Universidad Nacional Pedro Ruiz Gallo. https://repositorio.unprg.edu.pe/handle/20.500.12893/1171</p>
+<div style="margin-top:40px;padding:16px;border:2px solid #1e293b;border-radius:8px;background:#f7fafc">
+<p style="font-size:11px;color:#2d3748;line-height:1.7;text-align:center"><strong>Nota de citación de este informe (APA 7.ª ed.):</strong><br>
+Informe generado con la Herramienta de Análisis de Actores Sociales basada en la metodología de:<br>
+Vela Meléndez, L., Dávila Cisneros, J. D., y Gonzales Cruz, K. A. (2022). <em>Stakeholders en proyectos de inversión: una herramienta para la gestión de riesgos sociales</em>. ILAE. ISBN 978-628-7532-42-7.</p>
+</div>
+</div>`;
+
+return html;
+}
+</script>
+</body>
+</html>
